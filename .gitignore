@@ -1,0 +1,50 @@
+# Python & packaging
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+build/
+dist/
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Secrets & local env
+.env
+.env.*
+*.pem
+*.key
+.hf_token
+
+# macOS & editors
+.DS_Store
+.vscode/
+.idea/
+
+# Model weights & Hugging Face export bundles (published to HF Hub, not Git)
+*.safetensors
+*.pt
+*.pth
+*.ckpt
+hf_bundle/
+hf_*_bundle/
+
+# Regenerable vector exports, shell helpers & internal scratch scripts
+assets/*.svg
+*.sh
+scripts/benchmark_perf_experiments.py
+
+# Raw TabArena split dumps, JSONL logs, and intermediate benchmark artifacts
+# (Allowlist only the 6 compact summary CSVs backing README & report tables/charts)
+tabarena_results/*
+!tabarena_results/tabarena_elo_leaderboard_dataset_avg.csv
+!tabarena_results/runtime_mlx_vs_cpu_all_sizes.csv
+!tabarena_results/medium_stage_a/
+tabarena_results/medium_stage_a/*
+!tabarena_results/medium_stage_a/tabarena_elo_leaderboard_joint_s_vs_m_153.csv
+!tabarena_results/medium_stage_a/per_dataset_s_vs_m_51.csv
+!tabarena_results/tabicl_eval/
+tabarena_results/tabicl_eval/*
+!tabarena_results/tabicl_eval/tabicl_runtime_mlx_vs_pt.csv
+!tabarena_results/tabicl_eval/tabicl_tabarena_12ds_panel.csv

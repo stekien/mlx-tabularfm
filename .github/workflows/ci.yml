@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-audit:
+    name: Build package & security audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install build & validation tools
+        run: python -m pip install --upgrade pip build twine
+
+      - name: Build sdist and wheel
+        run: python -m build
+
+      - name: Validate package metadata with twine
+        run: twine check --strict dist/*
+
+      - name: Verify wheel contents and scan repo for secrets/binaries
+        run: |
+          python - <<'PY'
+          import pathlib
+          import re
+          import zipfile
+
+          root = pathlib.Path(".")
+
+          # 1. No binary checkpoints, shell scripts, or hidden secret files in repo
+          forbidden_ext = {".safetensors", ".pt", ".pth", ".ckpt", ".pkl", ".pem", ".key", ".sh"}
+          for p in root.rglob("*"):
+              if ".git" in p.parts or p.parts[0] in ("dist", "build"):
+                  continue
+              if p.is_file() and p.suffix.lower() in forbidden_ext:
+                  raise SystemExit(f"Disallowed binary/secret file in repo: {p}")
+
+          # 2. Scan tracked text files for leaked tokens or local home paths
+          secret_patterns = [
+              (re.compile(r"\bhf_[A-Za-z0-9]{10,}\b"), "Hugging Face token"),
+              (re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}\b"), "GitHub token"),
+              (re.compile(r"\bpypi-[A-Za-z0-9_-]{20,}\b"), "PyPI token"),
+          ]
+          for p in root.rglob("*"):
+              if ".git" in p.parts or p.parts[0] in ("dist", "build"):
+                  continue
+              if p.is_file() and p.suffix.lower() in {".py", ".md", ".toml", ".yml", ".yaml", ".sh", ".json", ".txt"}:
+                  text = p.read_text(encoding="utf-8", errors="ignore")
+                  for pat, label in secret_patterns:
+                      if pat.search(text):
+                          raise SystemExit(f"Detected potential {label} in {p}")
+
+          # 3. Verify wheel only ships mlx_tabularfm code + licenses/metadata
+          wheels = list((root / "dist").glob("*.whl"))
+          assert len(wheels) == 1, f"Expected 1 wheel, found {wheels}"
+          with zipfile.ZipFile(wheels[0]) as zf:
+              names = zf.namelist()
+          for name in names:
+              assert name.startswith(("mlx_tabularfm/", "mlx_tabularfm-")), f"Unexpected file in wheel: {name}"
+          assert any(n.endswith("/licenses/LICENSE") for n in names), "LICENSE missing from wheel"
+          assert any(n.endswith("/licenses/THIRD_PARTY_LICENSES.md") for n in names), "THIRD_PARTY_LICENSES.md missing"
+          print(f"Audit PASSED: {len(names)} files in {wheels[0].name}, 0 secrets/binaries.")
+          PY

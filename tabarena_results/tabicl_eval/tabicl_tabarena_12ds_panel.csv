@@ -1,0 +1,13 @@
+dataset,problem_type,n_rows,n_features,tabarena_ref_tabiclv2,tabicl_fp16,tabicl_fp16_time_s,tabicl_bf16,tabicl_bf16_time_s,tabicl_fp16_int8,tabicl_fp16_int8_time_s,tabicl_fp16_int4,tabicl_fp16_int4_time_s
+blood-transfusion-service-center,binary,748,4,0.2446,0.24267,0.18,0.35591,0.17,0.24476,0.18,0.24428,0.17
+diabetes,binary,768,8,0.16079,0.17538,0.22,0.1762,0.22,0.17529,0.23,0.17577,0.24
+anneal,multiclass,898,38,0.02009,0.02175,0.69,0.32634,0.68,0.02197,0.71,0.02264,0.73
+QSAR_fish_toxicity,regression,907,6,0.85726,0.85437,0.35,0.85433,0.36,0.85391,0.36,0.88539,0.37
+credit-g,binary,1000,20,0.20362,0.20763,0.5,0.27172,0.5,0.20753,0.54,0.20641,0.53
+concrete_compressive_strength,regression,1030,8,3.93454,3.84896,0.41,3.85472,0.41,3.8437,0.44,4.50751,0.44
+airfoil_self_noise,regression,1503,5,1.07807,1.14228,0.53,1.19321,0.54,1.14317,0.57,1.53929,0.57
+maternal_health_risk,multiclass,1014,6,0.39717,0.3469,0.26,0.56895,0.26,0.347,0.27,0.36694,0.27
+churn,binary,5000,19,0.06479,0.06839,2.39,0.07053,2.54,0.06842,2.61,0.07391,2.6
+Bioresponse,binary,3751,1776,0.13818,0.13932,271.4,0.27736,269.14,0.13882,278.58,0.14661,327.72
+credit_card_clients_default,binary,30000,23,0.20894,0.20774,23.81,,,0.20771,25.26,,
+diamonds,regression,53940,9,499.01458,500.63669,65.39,,,500.67322,67.8,,

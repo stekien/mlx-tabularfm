@@ -1,0 +1,60 @@
+[build-system]
+requires = ["setuptools>=77.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mlx-tabularfm"
+version = "0.1.0"
+description = "Apple Silicon MLX runtime for commercially usable Tabular Foundation Models (NVIDIA Kumo-Tabular & Inria TabICLv2)"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "THIRD_PARTY_LICENSES.md"]
+requires-python = ">=3.10"
+keywords = [
+    "mlx",
+    "apple-silicon",
+    "tabular",
+    "tabular-foundation-model",
+    "in-context-learning",
+    "kumo-tabular",
+    "tabicl",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Operating System :: MacOS :: MacOS X",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "mlx>=0.22.0",
+    "numpy>=1.24",
+    "scipy>=1.11",
+    "safetensors>=0.4",
+    "huggingface_hub>=0.23",
+]
+
+[project.optional-dependencies]
+convert = ["torch>=2.2"]
+dataframes = ["pandas>=2.0", "polars>=1.0"]
+dev = ["pytest>=8.0", "scikit-learn>=1.3", "pandas>=2.0", "torch>=2.2"]
+
+[project.urls]
+Homepage = "https://github.com/stekien/mlx-tabularfm"
+Repository = "https://github.com/stekien/mlx-tabularfm"
+Issues = "https://github.com/stekien/mlx-tabularfm/issues"
+"Kumo-Tabular MLX Weights" = "https://huggingface.co/stekien/Kumo-Tabular-mlx"
+"TabICLv2 MLX Weights" = "https://huggingface.co/stekien/TabICLv2-mlx"
+
+[project.scripts]
+mlx-tabularfm = "mlx_tabularfm.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["mlx_tabularfm*"]
