@@ -48,3 +48,7 @@ tabarena_results/medium_stage_a/*
 tabarena_results/tabicl_eval/*
 !tabarena_results/tabicl_eval/tabicl_runtime_mlx_vs_pt.csv
 !tabarena_results/tabicl_eval/tabicl_tabarena_12ds_panel.csv
+!tabarena_results/tabicl_full/
+tabarena_results/tabicl_full/*
+!tabarena_results/tabicl_full/tabarena_elo_leaderboard_joint_all3_153.csv
+!tabarena_results/tabicl_full/tabarena_elo_leaderboard_tabiclv2_816_dataset_avg.csv

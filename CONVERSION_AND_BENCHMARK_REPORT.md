@@ -14,7 +14,9 @@ Many statisticians and applied researchers already do their day-to-day tabular a
 **`mlx-tabularfm`** makes commercially usable TFMs directly accessible on Apple Silicon Macs so statisticians and practitioners can explore, benchmark, and compare them alongside their existing local workflows. Models install cleanly with zero PyTorch, run natively on the Metal GPU, and finish in practical interactive times — from `< 0.2 s` on 500-row datasets and `< 2 s` on 2K-row tables to a few seconds on 10K–100K rows. On an **Apple M5 Pro (48 GB unified memory)**, `mlx-tabularfm` achieves:
 
 - **Top-3 TabArena Accuracy on a Laptop:** `KumoTabular-M (MLX, E=8, float16, 8-fold bagging)` reaches **Rank `#3 / 86` overall (`Elo 1934.9`, `93.2%` win rate)** across all 51 TabArena datasets (`153` outer splits), earning the **most `#1` dataset finishes (`13 / 51`)** of any method on the leaderboard and ranking **`#1 / 86` overall** on **Regression (`2409.9`)**, **Medium tables (`2083.1`)**, and **Large tables $n \ge 25\text{K}$ (`2287.9`)** — while running **`5.3×` faster to fit** and **`21.4×` faster to infer** than `#1` `TabFM+`.
-- **Full 816-Split Reproduction (`KumoTabular-S`):** Completes all `816 / 816` TabArena splits (`52,224` fits, `0` errors, `0` NaNs) in `11.43 hours`, ranking **`#4 / 85` (`Elo 1927.1`, `92.6%` win rate)** ahead of `AutoGluon 1.6 (extreme, 4h)` (`1914.3`) and `EXAONE-Tabular` (`1905.5`).
+- **Full 816-Split Reproductions (`KumoTabular-S` & `TabICLv2`):**
+  - **`KumoTabular-S (MLX)`** completes all `816 / 816` TabArena splits (`6,528` bagged fits, `0` errors, `0` NaNs) in `11.43 hours`, ranking **`#4 / 85` (`Elo 1927.1`, `92.6%` win rate)** ahead of `AutoGluon 1.6 (extreme, 4h)` (`1914.3`) and `EXAONE-Tabular` (`1905.5`).
+  - **`TabICLv2 (MLX)`** completes all `816 / 816` TabArena splits (`0` errors, `0` NaNs) in `13.26 hours`, ranking **`#11 / 85` (`Elo 1644.9 [+98.3 / -70.8]`, `79.7%` win rate)** — matching the official PyTorch GPU `TABICLV2 (default)` reference (`1678.8`, `81.2%`) well within its 95% CI with only **`+0.23%` median relative error** across all 51 datasets (`+0.26%` binary, `-0.12%` multiclass, `+0.14%` regression).
 - **Up to `38.8×` vs. PyTorch CPU and `45.7×` vs. PyTorch MPS:** Hardware-matched end-to-end speedups of **`8.2×–38.8×`** across `Kumo-Small / Medium / Large` vs. official NVIDIA PyTorch CPU, and **`6.2×–18.4×`** vs. CPU / **`3.5×–45.7×`** vs. PyTorch MPS for `TabICLv2` (`corr = 0.994–0.99997`, `float32` parity `< 5e-4`).
 - **Scales Comfortably to $100\text{K}$–$1\text{M}+$ Rows in Laptop RAM:** Memory-bounded chunking, FlashAttention ($O(R)$ memory), and contiguous KV caching run the largest TabArena tables — `APSFailure` (`76K × 170`) in **`13.19s` at `11.98 GB`** (`TabICLv2`) and `GiveMeSomeCredit` (`150K × 10`) in **`18.44s` at `6.02 GB`** — while query inference streams linearly to millions of rows at constant RAM and Kumo's per-member subsampling (`max_rows = 200K`) handles 1M+ training tables out of the box. Virtually lossless `int8` quantization further cuts `Kumo-Large` peak RAM **`2.2×`** (`16.10 GB → 7.20 GB`).
 
@@ -61,11 +63,11 @@ All conversions are verified against official upstream PyTorch checkpoints (`nvi
 - **Clean-room runtime verification:** Wheel built with zero warnings and verified in a fresh **Python 3.14.10** environment containing only core dependencies (`mlx`, `numpy`, `scipy`, `safetensors`, `huggingface_hub`) — zero PyTorch, pandas, or scikit-learn.
 
 ### 3.2 TabArena Evaluation & Unpaired-Split Bias Analysis
-TabArena evaluations were run on **December 7, 2026** using the official `tabarena==0.1.0` snapshot (`RF (default) = 1000`, `8-fold` inner bagging, `0` NaNs, `0` imputed splits) on all **51 curated datasets** (`30` binary, `8` multiclass, `13` regression).
+TabArena evaluations were run on **December 7–10, 2026** using the official `tabarena==0.1.0` snapshot (`RF (default) = 1000`, `8-fold` inner bagging, `0` NaNs, `0` imputed splits) on all **51 curated datasets** (`30` binary, `8` multiclass, `13` regression).
 
 - **Hardware disclosure:** MLX timings are measured locally on an **Apple M5 Pro (48 GB unified memory)**; reference timings in the Pareto chart and tables come from TabArena's standardized cloud runners.
 - **Why `average_seeds=True` across all CV splits is statistically necessary:** When OpenML's `api_splits` endpoint returned upstream server errors, our runner used deterministic `RepeatedStratifiedKFold` / `RepeatedKFold` splits on the exact OpenML datasets. Comparing a *single* unpaired local split against 84 reference models sharing OpenML `fold=0` introduces a **Jensen's-inequality downward Elo bias (~150–250 Elo)** for top-ranked models: because rank is bounded below by 1, an unlucky split can drop a Rank `#3` model 40 places, whereas a lucky split can gain at most 2 places. Averaging across all repeats/folds (`average_seeds=True`) cancels split variance — empirically confirmed when `KumoTabular-S` rose from `1526` Elo (1 unpaired split) to `1886.5` Elo (Rank `#5`) on the exact same 10 datasets once all 30 splits completed.
-- **Scope note:** Upstream `nvidia/Kumo-Tabular` is not yet included in `tabarena==0.1.0`'s pre-packaged 84-method reference snapshot (whereas official `TABICLV2 (default)` is included and compared directly). **Full 51-dataset TabArena Elo evaluations for `KumoTabular-L (MLX)` and `TabICLv2 (MLX)` will follow in a subsequent update.**
+- **Scope note:** Upstream `nvidia/Kumo-Tabular` is not yet included in `tabarena==0.1.0`'s pre-packaged 84-method reference snapshot, whereas official `TABICLV2 (default)` is included and compared directly against our full 816-split `TabICLv2 (MLX)` run. **Full 51-dataset TabArena Elo evaluation for `KumoTabular-L (MLX)` will follow in a subsequent update.**
 
 ---
 
@@ -73,21 +75,23 @@ TabArena evaluations were run on **December 7, 2026** using the official `tabare
 
 ### 4.1 Official TabArena Leaderboard (51 Datasets · 8-Fold Bagging · `average_seeds=True`)
 
-#### Joint 153-Split Evaluation (`51 × 3-Fold CV`, `Kumo-M` vs. `Kumo-S` vs. 84 Baselines)
+#### Joint 153-Split Evaluation (`51 × 3-Fold CV`, `Kumo-M` vs. `Kumo-S` vs. `TabICLv2` vs. 84 Baselines)
 
 | Pos | Method | Elo (95% CI) | Win Rate | `#1` Datasets | Train s / 1K | Infer s / 1K |
 |---:|---|---:|---:|---:|---:|---:|
-| 1 | `TabFM+` | 1943.3 (+159.0 / -112.0) | 93.4% | 12 | 20.04s | 7.63s |
-| 2 | `AutoGluon 1.6 (noncommercial, 4h)` | 1941.8 (+120.7 / -69.9) | 93.4% | 3 | 14.16s | 0.83s |
-| **3** | **`KumoTabular-M (MLX, E=8, fp16, bag8)`** | **1934.9 (+176.2 / -127.3)** | **93.2%** | **13** | **3.75s** | **0.36s** |
-| 4 | `TABFM (default)` | 1916.0 (+145.5 / -118.6) | 92.6% | 9 | 38.99s | 6.99s |
-| 5 | `AutoGluon 1.6 (extreme, 4h)` | 1877.9 (+101.2 / -55.9) | 91.3% | 2 | 11.69s | 0.60s |
-| 6 | `TA-EXAONE-TABULAR (default)` | 1864.3 (+80.5 / -67.3) | 90.8% | 4 | 5.47s | 0.62s |
-| **7** | **`KumoTabular-S (MLX, E=8, fp16, bag8)`** | **1797.9 (+132.3 / -115.4)** | **88.0%** | **0** | **2.16s** | **0.19s** |
-| 8 | `TA-TABPFN-3 (default)` | 1745.5 (+88.7 / -65.8) | 85.4% | 0 | 3.74s | 0.40s |
-| 11 | `TABICLV2 (default)` | 1658.8 (+71.8 / -69.6) | 80.4% | 1 | 2.08s | 0.15s |
+| 1 | `TabFM+` | 1941.1 (+155.8 / -112.8) | 93.4% | 12 | 20.04s | 7.63s |
+| 2 | `AutoGluon 1.6 (noncommercial, 4h)` | 1936.6 (+119.0 / -70.1) | 93.3% | 3 | 14.16s | 0.83s |
+| **3** | **`KumoTabular-M (MLX, E=8, fp16, bag8)`** | **1932.9 (+175.4 / -127.2)** | **93.1%** | **13** | **3.75s** | **0.36s** |
+| 4 | `TABFM (default)` | 1916.5 (+145.5 / -118.0) | 92.6% | 9 | 38.99s | 6.99s |
+| 5 | `AutoGluon 1.6 (extreme, 4h)` | 1872.9 (+99.0 / -52.2) | 91.1% | 1 | 11.69s | 0.60s |
+| 6 | `TA-EXAONE-TABULAR (default)` | 1859.2 (+78.6 / -65.6) | 90.6% | 4 | 5.47s | 0.62s |
+| **7** | **`KumoTabular-S (MLX, E=8, fp16, bag8)`** | **1798.4 (+128.5 / -114.2)** | **88.0%** | **0** | **2.16s** | **0.19s** |
+| 8 | `TA-TABPFN-3 (default)` | 1742.0 (+86.6 / -64.7) | 85.2% | 0 | 3.74s | 0.40s |
+| 11 | `TABICLV2 (default)` *(cloud GPU ref)* | 1656.1 (+71.4 / -68.2) | 80.1% | 1 | 2.08s | 0.15s |
+| **14** | **`TabICLv2 (MLX, E=8, fp16, bag8)`** | **1588.5 (+88.7 / -79.4)** | **75.3%** | **1** | **1.89s** | **0.16s** |
 
-- **Full 816-Split `KumoTabular-S` Reproduction (`11.43h` on M5 Pro):** Ranks **`#4 / 85` (`Elo 1927.1 [+110.3 / -81.8]`, `92.6%` win rate)** ahead of `AutoGluon 1.6 (extreme, 4h)` (`1914.3`) and `EXAONE-Tabular` (`1905.5`).
+- **Full 816-Split `KumoTabular-S (MLX)` Reproduction (`11.43h` on M5 Pro):** Ranks **`#4 / 85` (`Elo 1927.1 [+110.3 / -81.8]`, `92.6%` win rate)** ahead of `AutoGluon 1.6 (extreme, 4h)` (`1914.3`) and `EXAONE-Tabular` (`1905.5`).
+- **Full 816-Split `TabICLv2 (MLX)` Reproduction (`13.26h` on M5 Pro):** Ranks **`#11 / 85` (`Elo 1644.9 [+98.3 / -70.8]`, `79.7%` win rate)** standalone (`#12 / 86` at `1642.8` jointly with `KumoTabular-S`), matching official PyTorch GPU `TABICLV2 (default)` (`1678.8`, `81.2%`) well within its 95% CI. Across all 51 datasets, median relative error difference vs. `TABICLV2 (default)` is just **`+0.23%`** (`+0.26%` binary, `-0.12%` multiclass, `+0.14%` regression), with the small residual expected from running raw `TabICLRecipe` in `float16` without AutoGluon's TabArena feature generator.
 - **Paired Scaling (`Kumo-M` vs. `Kumo-S` on identical 153 splits):** `+137.0` Elo gain, **`45W – 6L` (`88.2%`)** per dataset and **`123W – 30L` (`80.4%`)** per split (Wilcoxon $p = 6.03 \times 10^{-8}$) at only `1.92×` wall-clock cost (`9.23h` vs `4.81h`).
 
 #### Regime Breakdown (`Kumo-M` vs. Top Competitors, 153 Splits)
@@ -152,7 +156,7 @@ TabArena evaluations were run on **December 7, 2026** using the official `tabare
 
 Every summary table and chart in this report can be independently audited or reproduced from committed artifacts:
 
-- **Leaderboards & per-dataset CSVs:** `tabarena_results/medium_stage_a/tabarena_elo_leaderboard_joint_s_vs_m_153.csv`, `tabarena_results/medium_stage_a/per_dataset_s_vs_m_51.csv`, `tabarena_results/tabarena_elo_leaderboard_dataset_avg.csv`, `tabarena_results/tabicl_eval/tabicl_tabarena_12ds_panel.csv`
+- **Leaderboards & per-dataset CSVs:** `tabarena_results/tabicl_full/tabarena_elo_leaderboard_joint_all3_153.csv`, `tabarena_results/tabicl_full/tabarena_elo_leaderboard_tabiclv2_816_dataset_avg.csv`, `tabarena_results/medium_stage_a/tabarena_elo_leaderboard_joint_s_vs_m_153.csv`, `tabarena_results/medium_stage_a/per_dataset_s_vs_m_51.csv`, `tabarena_results/tabarena_elo_leaderboard_dataset_avg.csv`, `tabarena_results/tabicl_eval/tabicl_tabarena_12ds_panel.csv`
 - **Runtime benchmark CSVs:** `tabarena_results/runtime_mlx_vs_cpu_all_sizes.csv`, `tabarena_results/tabicl_eval/tabicl_runtime_mlx_vs_pt.csv`
 - **Runners & plot generator:** `scripts/benchmark_tabarena_elo.py`, `scripts/benchmark_runtime_mlx_vs_cpu.py`, `scripts/benchmark_tabicl_eval.py`, `scripts/plot_tabarena_pareto.py`
 - **Coding-Agent Engineering Guide:** [CONVERSION_AND_BENCHMARK_REPORT_LLM_guide.md](CONVERSION_AND_BENCHMARK_REPORT_LLM_guide.md)

@@ -136,14 +136,31 @@ def _evaluate_split(
     eval_metric: str,
     reg_model: Any,
     clf_model: Any,
+    family: str,
     size: str,
     n_estimators: int,
     dtype: str,
     bag_folds: int,
     seed: int,
 ) -> dict[str, Any]:
-    """Run Kumo-Tabular MLX (with optional K-fold bagging) on one TabArena outer split."""
-    from mlx_tabularfm import KumoMLXClassifier, KumoMLXRegressor
+    """Run Kumo-Tabular or TabICLv2 MLX (with optional K-fold bagging) on one TabArena outer split."""
+    from mlx_tabularfm import KumoMLXClassifier, KumoMLXRegressor, TabICLMLXClassifier, TabICLMLXRegressor
+
+    def _make_clf(fold_seed: int) -> Any:
+        if family == "tabicl":
+            clf = TabICLMLXClassifier(n_estimators=n_estimators, dtype=dtype, seed=fold_seed)
+        else:
+            clf = KumoMLXClassifier(size=size, n_estimators=n_estimators, dtype=dtype, seed=fold_seed)
+        clf.model_ = clf_model
+        return clf
+
+    def _make_reg(fold_seed: int) -> Any:
+        if family == "tabicl":
+            reg = TabICLMLXRegressor(n_estimators=n_estimators, dtype=dtype, seed=fold_seed)
+        else:
+            reg = KumoMLXRegressor(size=size, n_estimators=n_estimators, dtype=dtype, seed=fold_seed)
+        reg.model_ = reg_model
+        return reg
 
     y_tr_np = y_train.to_numpy()
     y_te_np = y_test.to_numpy()
@@ -153,17 +170,17 @@ def _evaluate_split(
     if bag_folds <= 1:
         t0 = time.perf_counter()
         if is_clf:
-            clf = KumoMLXClassifier(size=size, n_estimators=n_estimators, dtype=dtype, seed=seed)
-            clf.model_ = clf_model
+            clf = _make_clf(seed)
             probs = clf.fit_predict_proba(X_train, y_train, X_test)
             assert clf.classes_ is not None and all_classes is not None
             probs = _align_probs(probs, clf.classes_, all_classes)
+            clf.clear()
             t_total = time.perf_counter() - t0
             err = _compute_metric_error(y_te_np, probs, problem_type, eval_metric, classes=all_classes)
         else:
-            reg = KumoMLXRegressor(size=size, n_estimators=n_estimators, dtype=dtype, seed=seed)
-            reg.model_ = reg_model
+            reg = _make_reg(seed)
             q_all = reg.fit_predict_all_quantiles(X_train, y_train, X_test)
+            reg.clear()
             preds = np.mean(q_all, axis=-1)
             t_total = time.perf_counter() - t0
             err = _compute_metric_error(y_te_np, preds, problem_type, eval_metric)
@@ -202,8 +219,7 @@ def _evaluate_split(
         for fold_i, (tr_idx, val_idx) in enumerate(splits):
             X_f_tr, y_f_tr = X_train.iloc[tr_idx], y_train.iloc[tr_idx]
             X_f_val = X_train.iloc[val_idx]
-            clf = KumoMLXClassifier(size=size, n_estimators=n_estimators, dtype=dtype, seed=seed + fold_i)
-            clf.model_ = clf_model
+            clf = _make_clf(seed + fold_i)
             # Fit + predict both val and test in a single streaming pass per estimator!
             X_eval = pd.concat([X_f_val, X_test], axis=0, ignore_index=True)
             t0 = time.perf_counter()
@@ -215,6 +231,7 @@ def _evaluate_split(
             t_infer_total += dt * 0.25
             assert clf.classes_ is not None
             probs_both = _align_probs(probs_both, clf.classes_, all_classes)
+            clf.clear()
             oof_probs[val_idx] = probs_both[: len(val_idx)]
             test_probs_sum += probs_both[len(val_idx) :]
 
@@ -227,11 +244,11 @@ def _evaluate_split(
         for fold_i, (tr_idx, val_idx) in enumerate(splits):
             X_f_tr, y_f_tr = X_train.iloc[tr_idx], y_train.iloc[tr_idx]
             X_f_val = X_train.iloc[val_idx]
-            reg = KumoMLXRegressor(size=size, n_estimators=n_estimators, dtype=dtype, seed=seed + fold_i)
-            reg.model_ = reg_model
+            reg = _make_reg(seed + fold_i)
             X_eval = pd.concat([X_f_val, X_test], axis=0, ignore_index=True)
             t0 = time.perf_counter()
             q_both = reg.fit_predict_all_quantiles(X_f_tr, y_f_tr, X_eval)
+            reg.clear()
             dt = time.perf_counter() - t0
             if dt >= 5.0:
                 print(f"      inner fold {fold_i + 1}/{len(splits)} done ({dt:.1f}s)", flush=True)
@@ -363,8 +380,9 @@ def compute_and_report_elo(
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--size", choices=["small", "medium", "large"], default="small")
-    p.add_argument("--estimators", type=int, default=None, help="Default: 8 for S/M, 16 for L (matches paper)")
+    p.add_argument("--family", choices=["kumo", "tabicl"], default="kumo", help="Model family to evaluate")
+    p.add_argument("--size", choices=["small", "medium", "large"], default="small", help="Kumo size (ignored for tabicl)")
+    p.add_argument("--estimators", type=int, default=None, help="Default: 8 for S/M/TabICLv2, 16 for L")
     p.add_argument("--dtype", choices=["float16", "bfloat16", "float32"], default="float16", help="Paper uses FP16 autocast")
     p.add_argument("--bag-folds", type=int, default=8, help="Inner bagging folds (8 = exact TabArena paper protocol; 1 = no bagging)")
     p.add_argument("--lite", action="store_true", help="Run TabArena-Lite (1 split per dataset = 51 splits total)")
@@ -389,11 +407,16 @@ def main() -> None:
     )
     args = p.parse_args()
 
-    n_est = DEFAULT_ESTIMATORS[args.size] if args.estimators is None else args.estimators
+    n_est = (8 if args.family == "tabicl" else DEFAULT_ESTIMATORS[args.size]) if args.estimators is None else args.estimators
     bag_tag = f"bag{args.bag_folds}" if args.bag_folds > 1 else "nobag"
-    method_name = f"KumoTabular-{args.size[0].upper()} (MLX, E={n_est}, {args.dtype}, {bag_tag})"
+    if args.family == "tabicl":
+        method_name = f"TabICLv2 (MLX, E={n_est}, {args.dtype}, {bag_tag})"
+        default_file = f"tabiclv2_{args.dtype}_{bag_tag}.jsonl"
+    else:
+        method_name = f"KumoTabular-{args.size[0].upper()} (MLX, E={n_est}, {args.dtype}, {bag_tag})"
+        default_file = f"kumo_{args.size}_{args.dtype}_{bag_tag}.jsonl"
     out_dir = Path(args.out_dir)
-    results_file = Path(args.results_file) if args.results_file else (out_dir / f"kumo_{args.size}_{args.dtype}_{bag_tag}.jsonl")
+    results_file = Path(args.results_file) if args.results_file else (out_dir / default_file)
 
     ctx = TabArenaContext()
     records = load_checkpoint(results_file)
@@ -416,7 +439,7 @@ def main() -> None:
         return
 
     import mlx.core as mx
-    from mlx_tabularfm import load_kumo_model
+    from mlx_tabularfm import load_kumo_model, load_tabicl_model
 
     df_meta = ctx.task_metadata.sort_values("num_instances").reset_index(drop=True)
     if args.datasets:
@@ -441,10 +464,14 @@ def main() -> None:
         f"Checkpoint: {results_file}"
     )
 
-    # Load both classifier and regressor MLX models ONCE (downloads & converts official nvidia/Kumo-Tabular v1.0.0 if needed)
-    print(f"Loading NVIDIA Kumo-Tabular-{args.size.upper()} classifier & regressor weights ({args.dtype})...")
-    clf_model = load_kumo_model(task="classification", size=args.size, dtype=args.dtype, hf_repo=args.hf_repo)
-    reg_model = load_kumo_model(task="regression", size=args.size, dtype=args.dtype, hf_repo=args.hf_repo)
+    if args.family == "tabicl":
+        print(f"Loading Inria TabICLv2 classifier & regressor weights ({args.dtype})...")
+        clf_model = load_tabicl_model(task="classification", dtype=args.dtype, hf_repo=args.hf_repo)
+        reg_model = load_tabicl_model(task="regression", dtype=args.dtype, hf_repo=args.hf_repo)
+    else:
+        print(f"Loading NVIDIA Kumo-Tabular-{args.size.upper()} classifier & regressor weights ({args.dtype})...")
+        clf_model = load_kumo_model(task="classification", size=args.size, dtype=args.dtype, hf_repo=args.hf_repo)
+        reg_model = load_kumo_model(task="regression", size=args.size, dtype=args.dtype, hf_repo=args.hf_repo)
     print("Weights ready on Apple Silicon Metal GPU!\n")
 
     t_start = time.perf_counter()
@@ -490,6 +517,7 @@ def main() -> None:
                 eval_metric=eval_metric,
                 reg_model=reg_model,
                 clf_model=clf_model,
+                family=args.family,
                 size=args.size,
                 n_estimators=n_est,
                 dtype=args.dtype,

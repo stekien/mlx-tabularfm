@@ -29,7 +29,8 @@ Pre-converted MLX `.safetensors` checkpoints for **TabICLv2** (both classificati
 
 - **Medium & wide tables (`E=8`):** `2K×30` runs in **`0.52s`** (`9.1×–13.7×` vs CPU, `3.6×–3.9×` vs MPS); wide `2K×200` runs in **`3.30s`** (`6.2×` vs CPU, **`45.7×` faster than PyTorch MPS `150.75s`**).
 - **Large-table memory (`E=1` streaming):** `APSFailure` (`76K×170`) runs in **`13.19s`** at **`11.98 GB`** peak Metal RAM; `GiveMeSomeCredit` (`150K×10`) runs in **`18.44s`** at **`6.02 GB`** peak Metal RAM.
-- **Exact parity & TabArena status:** `max_abs_diff < 5e-4` vs official PyTorch `float32` checkpoints (including 15-class mixed-radix + hierarchical ICL), `int8` is virtually lossless (`corr = 0.99997` clf / `0.99939` reg), and our 12-dataset TabArena panel matches official `TABICLV2 (default)`. **Full 51-dataset TabArena Elo evaluation for `tabicl-v2` (MLX) will follow.**
+- **Full 51-Dataset TabArena Elo (`816 / 816` splits, `8-fold` bagging, `13.26h` on M5 Pro, `0` NaNs / `0` imputed):** Ranks **`#11 / 85` overall (`Elo 1644.9 [+98.3 / -70.8]`, `79.7%` win rate)** — matching the official PyTorch GPU `TABICLV2 (default)` reference (`1678.8`, `81.2%`) well within its 95% CI with only **`+0.23%` median relative error** across all 51 datasets (`+0.26%` binary, `-0.12%` multiclass, `+0.14%` regression), and outperforming `REALTABPFN-V2.5 (tuned)`, `RealMLP_GPU`, `AutoGluon 1.4 (4h)`, and all tuned GBDTs.
+- **Exact parity & quantization:** `max_abs_diff < 5e-4` vs official PyTorch `float32` checkpoints (including 15-class mixed-radix + hierarchical ICL), and `int8` is virtually lossless (`corr = 0.99997` clf / `0.99939` reg).
 
 ## Quickstart (Zero PyTorch Required)
 
