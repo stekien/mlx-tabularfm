@@ -91,42 +91,63 @@ def test_tabiclv2_real_pretrained_exact_fp32_pytorch_parity(task: str) -> None:
     assert max_abs < 5e-4, f"TabICLv2 {task} fp32 parity drift: max_abs={max_abs:.6e}, mean_abs={mean_abs:.6e}"
 
 
-@pytest.mark.parametrize("task", ["classification", "regression"])
-@pytest.mark.parametrize("dtype,tol", [("float32", 3e-4), ("float16", 1.5e-2), ("bfloat16", 6e-2)])
-def test_tabiclv2_kv_cache_record_replay_equivalence(task: str, dtype: str, tol: float) -> None:
-    """KV-cached record/replay matches uncached full forward pass and stays immutable across replays."""
-    mlx_model = load_tabicl_model(task=task, dtype=dtype)
-    mx_dtype = {"float32": mx.float32, "float16": mx.float16, "bfloat16": mx.bfloat16}[dtype]
-
-    rng = np.random.default_rng(11)
+def _kv_cache_inputs(task: str, mx_dtype: mx.Dtype, seed: int = 11):
+    rng = np.random.default_rng(seed)
     B, n_tr, n_te, H = 2, 20, 6, 5
     x_tr = mx.array(rng.normal(size=(B, n_tr, H)).astype(np.float32), dtype=mx_dtype)
     x_te = mx.array(rng.normal(size=(B, n_te, H)).astype(np.float32), dtype=mx_dtype)
-    x_full = mx.concatenate([x_tr, x_te], axis=1)
-
     if task == "classification":
-        y_np = rng.integers(0, 4, size=(B, n_tr), dtype=np.int32)
-        y_arr = mx.array(y_np)
-        ref = mlx_model(x_full, y_arr, num_classes=4)
-        cache = MLXCache()
-        _ = mlx_model(x_tr, y_arr, num_classes=4, cache=cache)
-        cache.freeze()
-        rep1 = mlx_model(x_te, num_classes=4, cache=cache)
-        rep2 = mlx_model(x_te, num_classes=4, cache=cache)
-    else:
-        y_arr = mx.array(rng.normal(size=(B, n_tr)).astype(np.float32), dtype=mx_dtype)
-        ref = mlx_model(x_full, y_arr)
-        cache = MLXCache()
-        _ = mlx_model(x_tr, y_arr, cache=cache)
-        cache.freeze()
-        rep1 = mlx_model(x_te, cache=cache)
-        rep2 = mlx_model(x_te, cache=cache)
+        return x_tr, x_te, mx.array(rng.integers(0, 4, size=(B, n_tr), dtype=np.int32)), {"num_classes": 4}
+    return x_tr, x_te, mx.array(rng.normal(size=(B, n_tr)).astype(np.float32), dtype=mx_dtype), {}
 
-    mx.eval(ref, rep1, rep2)
-    diff = float(np.max(np.abs(np.asarray(ref.astype(mx.float32)) - np.asarray(rep1.astype(mx.float32)))))
-    replay_drift = float(np.max(np.abs(np.asarray(rep1.astype(mx.float32)) - np.asarray(rep2.astype(mx.float32)))))
-    assert diff < tol, f"{task}/{dtype} cache diff={diff:.6e}"
-    assert replay_drift == 0.0
+
+def _full_and_replayed(model, x_tr: mx.array, x_te: mx.array, y: mx.array, kw: dict):
+    """Return (uncached full pass, first replay, second replay) as float32 NumPy arrays."""
+    full = model(mx.concatenate([x_tr, x_te], axis=1), y, **kw)
+    cache = MLXCache()
+    _ = model(x_tr, y, cache=cache, **kw)
+    cache.freeze()
+    rep1 = model(x_te, cache=cache, **kw)
+    rep2 = model(x_te, cache=cache, **kw)
+    mx.eval(full, rep1, rep2)
+    return tuple(np.asarray(a.astype(mx.float32)) for a in (full, rep1, rep2))
+
+
+@pytest.mark.parametrize("task", ["classification", "regression"])
+@pytest.mark.parametrize("dtype", ["float32", "float16", "bfloat16"])
+def test_tabiclv2_kv_cache_record_replay_equivalence(task: str, dtype: str) -> None:
+    """KV-cached record/replay matches the uncached forward pass and stays immutable across replays.
+
+    float32 must match the full pass directly. In float16/bfloat16 the two paths cannot be compared
+    to each other with a fixed tolerance: MLX GEMM accumulation order depends on the row count
+    (20 recorded train rows vs. 26 full rows), which flips last-bit roundings that then compound
+    over ~20 transformer blocks. Instead, both paths are scored against a float32 full pass on the
+    same (already low-precision-rounded) inputs, and the cached path must be about as accurate as
+    the uncached one. A real cache bug shows up as error far beyond the uncached path's.
+    """
+    mx_dtype = {"float32": mx.float32, "float16": mx.float16, "bfloat16": mx.bfloat16}[dtype]
+    x_tr, x_te, y, kw = _kv_cache_inputs(task, mx_dtype)
+    full, rep1, rep2 = _full_and_replayed(load_tabicl_model(task=task, dtype=dtype), x_tr, x_te, y, kw)
+
+    assert np.array_equal(rep1, rep2), f"{task}/{dtype} replay is not deterministic"
+
+    if dtype == "float32":
+        diff = float(np.max(np.abs(full - rep1)))
+        assert diff < 3e-4, f"{task}/{dtype} cache diff={diff:.6e}"
+        return
+
+    as_f32 = lambda a: a if a.dtype == mx.int32 else a.astype(mx.float32)  # noqa: E731
+    ref32, _, _ = _full_and_replayed(
+        load_tabicl_model(task=task, dtype="float32"), as_f32(x_tr), as_f32(x_te), as_f32(y), kw
+    )
+    full_err = float(np.max(np.abs(full - ref32)))
+    cache_err = float(np.max(np.abs(rep1 - ref32)))
+    # Slack covers seeds where the uncached path happens to land very close to float32.
+    slack = {"float16": 1e-2, "bfloat16": 5e-2}[dtype]
+    assert cache_err <= 2.5 * full_err + slack, (
+        f"{task}/{dtype} cached path is less accurate than the uncached one: "
+        f"cache_err={cache_err:.4e}, full_err={full_err:.4e} (vs float32 reference)"
+    )
 
 
 def test_tabiclv2_many_class_mixed_radix_and_hierarchical_parity() -> None:
