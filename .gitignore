@@ -52,3 +52,8 @@ tabarena_results/tabicl_eval/*
 tabarena_results/tabicl_full/*
 !tabarena_results/tabicl_full/tabarena_elo_leaderboard_joint_all3_153.csv
 !tabarena_results/tabicl_full/tabarena_elo_leaderboard_tabiclv2_816_dataset_avg.csv
+!tabarena_results/kumo_large_153/
+tabarena_results/kumo_large_153/*
+!tabarena_results/kumo_large_153/tabarena_elo_leaderboard_joint_all4_153.csv
+!tabarena_results/kumo_large_153/tabarena_elo_leaderboard_kumo_large_153_dataset_avg.csv
+!tabarena_results/kumo_large_153/per_dataset_s_m_l_51.csv

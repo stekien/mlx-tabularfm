@@ -14,21 +14,22 @@ import numpy as np
 import pandas as pd
 
 _ROOT = Path(__file__).resolve().parents[1]
-_CSV = _ROOT / "tabarena_results" / "tabicl_full" / "tabarena_elo_leaderboard_joint_all3_153.csv"
+_CSV = _ROOT / "tabarena_results" / "kumo_large_153" / "tabarena_elo_leaderboard_joint_all4_153.csv"
 _OUT_DIR = _ROOT / "assets"
 
 
 # Curated set of flagship TabArena models matching official leaderboard plots
 # (method_name, display_label, group, infer_offset_xy, train_offset_xy)
 FEATURED = [
-    ("KumoTabular-M (MLX, E=8, float16, bag8)", "Kumo-M (MLX)", "mlx", (-18, 22), (-18, 22)),
-    ("KumoTabular-S (MLX, E=8, float16, bag8)", "Kumo-S (MLX)", "mlx", (-18, 10), (-18, 10)),
+    ("KumoTabular-L (MLX, E=8, float16, bag8)", "Kumo-L (MLX)", "mlx", (-24, 34), (-22, 34)),
+    ("KumoTabular-M (MLX, E=8, float16, bag8)", "Kumo-M (MLX)", "mlx", (-24, 14), (-22, 14)),
+    ("KumoTabular-S (MLX, E=8, float16, bag8)", "Kumo-S (MLX)", "mlx", (-22, 10), (-22, 10)),
     ("TabICLv2 (MLX, E=8, float16, bag8)", "TabICLv2 (MLX)", "mlx", (-24, -4), (-24, -4)),
     ("TabFM+", "TabFM+", "tfm", (8, 10), (14, 18)),
     ("AutoGluon 1.6 (noncommercial, 4h)", "AutoGluon 1.6 (nc)", "automl", (10, 16), (-6, 30)),
     ("TABFM (default)", "TabFM", "tfm", (8, -12), (10, -2)),
     ("AutoGluon 1.6 (extreme, 4h)", "AutoGluon 1.6 (ext)", "automl", (10, 4), (16, -6)),
-    ("TA-EXAONE-TABULAR (default)", "EXAONE-Tabular", "tfm", (10, -14), (10, -18)),
+    ("TA-EXAONE-TABULAR (default)", "EXAONE-Tabular", "tfm", (10, -14), (24, -14)),
     ("TA-TABPFN-3 (default)", "TabPFN-3", "tfm", (8, -4), (10, -2)),
     ("AutoGluon 1.5 (extreme, 4h)", "AutoGluon 1.5", "automl", (10, 0), (10, 4)),
     ("TABPFN-V2.6 (default)", "TabPFN-2.6", "tfm", (8, -10), (10, -8)),
@@ -189,7 +190,7 @@ def main() -> None:
         ax.tick_params(axis="both", labelsize=8.5, colors="#475569")
 
     axes[0].set_ylabel("TabArena Elo Rating (higher is better  ↑ · RF = 1000)", fontsize=9.8, fontweight="bold", color="#0F172A")
-    axes[0].set_ylim(950, 2180)
+    axes[0].set_ylim(950, 2240)
     axes[0].set_xlim(0.014, 34)
     axes[1].set_xlim(0.18, 22000)
 
@@ -198,7 +199,7 @@ def main() -> None:
         ax.axhline(1000, color="#94A3B8", linestyle=":", linewidth=0.9, zorder=1)
 
     fig.suptitle(
-        "mlx-tabularfm on TabArena (51 Datasets · 87 Methods)",
+        "mlx-tabularfm on TabArena (51 Datasets · 88 Methods)",
         fontsize=13.5,
         fontweight="bold",
         color="#0F172A",

@@ -34,9 +34,9 @@ Pre-converted MLX `.safetensors` checkpoints for all three NVIDIA Kumo-Tabular s
 
 ![mlx-tabularfm TabArena Elo vs. Speed Pareto Frontier](tabarena_pareto.png)
 
-- **`kumo-medium` (153 splits = 51 × 3-fold CV):** **Rank `#3 / 86` overall (`Elo 1934.9`, `93.2%` win rate)** — most `#1` dataset finishes (`13 / 51`) on the leaderboard and **`#1 / 86` on Regression (`2409.9`), Medium (`2083.1`), and Large `n ≥ 25K` (`2287.9`) tables**, beating `TABFM (default)` (`1916.0`), `AutoGluon 1.6 (extreme, 4h)` (`1877.9`), `EXAONE-Tabular` (`1864.3`), `TabPFN-3` (`1745.5`), and `TabICLv2` (`1658.8`).
+- **`kumo-large` (153 splits = 51 × 3-fold CV, `11.43h` on M5 Pro):** **Rank `#1 / 88` overall (`Elo 1978.0`, `94.0%` win rate; `#1 / 85` standalone at `1959.2`)** with **`21 / 51` `#1` dataset finishes** — ranking **`#1`** on **Regression (`2604.7`)**, **Multiclass (`2049.3`)**, **Medium (`2144.3`)**, and **Large `n ≥ 25K` (`2423.2`)** tables, beating `kumo-medium` on `43 / 51` (`84.3%`) and `kumo-small` on `48 / 51` (`94.1%`).
+- **`kumo-medium` (153 splits = 51 × 3-fold CV):** **Rank `#4 / 88` jointly (`Elo 1920.1`, `92.2%` win rate; `#3 / 86` at `1934.9` without `kumo-large`)** ahead of `TABFM (default)` (`1912.8`), `AutoGluon 1.6 (extreme, 4h)` (`1866.1`), `EXAONE-Tabular` (`1851.4`), `TabPFN-3` (`1739.1`), and `TabICLv2` (`1655.8`).
 - **`kumo-small` (all 816 / 816 splits, `11.43h` on M5 Pro):** **Rank `#4 / 85` overall (`Elo 1927.1`, `92.6%` win rate)** ahead of `AutoGluon 1.6 (extreme, 4h)` (`1914.3`).
-- **`kumo-large`:** Verified for exact `float32` parity (`< 1e-4`), `26×–39×` runtime speedups over PyTorch CPU, and `int8`/`int4` quantization; **full 51-dataset TabArena Elo evaluation for `kumo-large` (MLX) will follow.**
 - **`int8` quantization** is essentially lossless across all three sizes (`0.0001`–`0.0004` delta on real TabArena datasets, cutting `large` `10K×20` peak RAM from `16.1 GB` to `7.2 GB`); **`large` + `int4`** (~108 MB weights) fits comfortably on 8–16 GB MacBooks.
 
 ## Quickstart (Zero PyTorch Required)
