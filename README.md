@@ -35,23 +35,25 @@
 
 ### 1. Official TabArena Elo Reproduction (51 Curated Datasets × 8-Fold Bagging)
 
-Scored on **December 7, 2026** against the official `tabarena==0.1.0` snapshot (`average_seeds=True`, `RF (default) = 1000`, zero NaNs, zero imputed splits) with all 84 reference methods:
+Scored on **December 7–14, 2026** against the official `tabarena==0.1.0` snapshot (`average_seeds=True`, `RF (default) = 1000`, zero NaNs, zero imputed splits) with all 84 reference methods (**88 methods total**):
 
 | Pos | Method | Elo (95% CI) | Win Rate | `#1` Datasets | Train s / 1K | Infer s / 1K |
 |---:|---|---:|---:|---:|---:|---:|
-| 1 | `TabFM+` | 1943.3 (+159.0 / -112.0) | 93.4% | 12 | 20.04s | 7.63s |
-| 2 | `AutoGluon 1.6 (noncommercial, 4h)` | 1941.8 (+120.7 / -69.9) | 93.4% | 3 | 14.16s | 0.83s |
-| **3** | **`KumoTabular-M (MLX, E=8, fp16, bag8)`** | **1934.9 (+176.2 / -127.3)** | **93.2%** | **13** | **3.75s** | **0.36s** |
-| 4 | `TABFM (default)` | 1916.0 (+145.5 / -118.6) | 92.6% | 9 | 38.99s | 6.99s |
-| 5 | `AutoGluon 1.6 (extreme, 4h)` | 1877.9 (+101.2 / -55.9) | 91.3% | 2 | 11.69s | 0.60s |
-| 6 | `TA-EXAONE-TABULAR (default)` | 1864.3 (+80.5 / -67.3) | 90.8% | 4 | 5.47s | 0.62s |
-| **7** | **`KumoTabular-S (MLX, E=8, fp16, bag8)`** | **1797.9 (+132.3 / -115.4)** | **88.0%** | **0** | **2.16s** | **0.19s** |
-| 8 | `TA-TABPFN-3 (default)` | 1745.5 (+88.7 / -65.8) | 85.4% | 0 | 3.74s | 0.40s |
-| 11 | `TABICLV2 (default)` | 1658.8 (+71.8 / -69.6) | 80.4% | 1 | 2.08s | 0.15s |
+| **1** | **`KumoTabular-L (MLX, E=8, fp16, bag8)`** | **1978.0 (+212.0 / -142.0)** | **94.0%** | **21** | **5.60s** | **0.47s** |
+| 2 | `TabFM+` | 1935.9 (+156.5 / -111.1) | 92.8% | 8 | 20.04s | 7.63s |
+| 3 | `AutoGluon 1.6 (noncommercial, 4h)` | 1926.9 (+120.6 / -67.3) | 92.5% | 2 | 14.16s | 0.83s |
+| **4** | **`KumoTabular-M (MLX, E=8, fp16, bag8)`** | **1920.1 (+169.7 / -121.0)** | **92.2%** | **2** | **3.75s** | **0.36s** |
+| 5 | `TABFM (default)` | 1912.8 (+145.6 / -114.7) | 92.0% | 7 | 38.99s | 6.99s |
+| 6 | `AutoGluon 1.6 (extreme, 4h)` | 1866.1 (+99.2 / -49.9) | 90.3% | 1 | 11.69s | 0.60s |
+| 7 | `TA-EXAONE-TABULAR (default)` | 1851.4 (+78.0 / -64.7) | 89.7% | 3 | 5.47s | 0.62s |
+| **8** | **`KumoTabular-S (MLX, E=8, fp16, bag8)`** | **1791.2 (+127.3 / -111.9)** | **87.0%** | **0** | **2.16s** | **0.19s** |
+| 9 | `TA-TABPFN-3 (default)` | 1739.1 (+85.5 / -63.6) | 84.4% | 0 | 3.74s | 0.40s |
+| 12 | `TABICLV2 (default)` *(cloud GPU ref)* | 1655.8 (+72.1 / -67.9) | 79.4% | 1 | 2.08s | 0.15s |
+| **15** | **`TabICLv2 (MLX, E=8, fp16, bag8)`** | **1586.7 (+87.4 / -78.1)** | **74.5%** | **0** | **1.89s** | **0.16s** |
 
-- **Joint 153-split (`51 × 3-fold CV`) comparison above:** `KumoTabular-M` earns the **most `#1` dataset finishes (`13 / 51`)** of any model on the leaderboard, ranks **`#1 / 86` overall on Regression (`Elo 2409.9`), Medium tables (`Elo 2083.1`), and Large tables `n ≥ 25K` (`Elo 2287.9`)**, and beats `KumoTabular-S` on **`45 / 51` datasets (`88.2%`, Wilcoxon $p = 6.03 \times 10^{-8}$)** while running **`5.3×` faster to fit** and **`21.4×` faster to infer** than `TabFM+`.
-- **Full 816-split `KumoTabular-S` reproduction (`11.43h` on M5 Pro):** Ranks **`#4 / 85` (`Elo 1927.1`, `92.6%` win rate)** ahead of `AutoGluon 1.6 (extreme, 4h)` (`1914.3`) and `EXAONE-Tabular` (`1905.5`).
-- **Note on scope & upcoming runs:** `nvidia/Kumo-Tabular` is not yet part of `tabarena==0.1.0`'s reference snapshot (while official `TABICLV2 (default)` is shown above; our `tabicl-v2` MLX port is currently verified on a 12-dataset TabArena panel plus exact PyTorch parity). **Full 51-dataset TabArena Elo evaluations for `KumoTabular-L (MLX)` and `TabICLv2 (MLX)` will follow in an upcoming update.**
+- **Joint 153-split (`51 × 3-fold CV`) comparison above:** `KumoTabular-L (MLX)` (`11.43h` on M5 Pro) takes **`#1 / 88` overall** (`#1 / 85` standalone at `Elo 1959.2`, `22 / 51` `#1` dataset finishes) and ranks **`#1` on Regression (`2604.7`), Multiclass (`2049.3`), Medium (`2144.3`), and Large `n ≥ 25K` (`2423.2`)** tables. Scaling `S → M → L` is cleanly monotonic (`1791.2 → 1920.1 → 1978.0`), with `Kumo-L` beating `Kumo-M` on **`43 / 51` datasets (`84.3%`, Wilcoxon $p = 1.06 \times 10^{-5}$)** and `Kumo-S` on **`48 / 51` (`94.1%`)**.
+- **Full 816-split `KumoTabular-S (MLX)` reproduction (`11.43h` on M5 Pro):** Ranks **`#4 / 85` (`Elo 1927.1`, `92.6%` win rate)** ahead of `AutoGluon 1.6 (extreme, 4h)` (`1914.3`) and `EXAONE-Tabular` (`1905.5`).
+- **Full 816-split `TabICLv2 (MLX)` reproduction (`13.26h` on M5 Pro, `0` NaNs / `0` imputed):** Ranks **`#11 / 85` (`Elo 1644.9 [+98.3 / -70.8]`, `79.7%` win rate)** — matching the official PyTorch GPU `TABICLV2 (default)` reference (`1678.8`, `81.2%`) well within its 95% CI (`+0.23%` median relative error across all 51 datasets) and beating `REALTABPFN-V2.5 (tuned)`, `RealMLP_GPU`, `AutoGluon 1.4 (4h)`, and all tuned GBDTs. *(Note: `nvidia/Kumo-Tabular` is not yet part of `tabarena==0.1.0`'s pre-packaged 84-method reference snapshot.)*
 
 ### 2. End-to-End Runtime & Parity: `mlx-tabularfm` (Metal GPU) vs Official PyTorch (CPU & MPS)
 

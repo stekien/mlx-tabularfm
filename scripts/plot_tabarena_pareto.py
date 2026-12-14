@@ -14,31 +14,33 @@ import numpy as np
 import pandas as pd
 
 _ROOT = Path(__file__).resolve().parents[1]
-_CSV = _ROOT / "tabarena_results" / "medium_stage_a" / "tabarena_elo_leaderboard_joint_s_vs_m_153.csv"
+_CSV = _ROOT / "tabarena_results" / "kumo_large_153" / "tabarena_elo_leaderboard_joint_all4_153.csv"
 _OUT_DIR = _ROOT / "assets"
 
 
 # Curated set of flagship TabArena models matching official leaderboard plots
 # (method_name, display_label, group, infer_offset_xy, train_offset_xy)
 FEATURED = [
-    ("KumoTabular-M (MLX, E=8, float16, bag8)", "Kumo-M (MLX)", "mlx", (-18, 22), (-18, 22)),
-    ("KumoTabular-S (MLX, E=8, float16, bag8)", "Kumo-S (MLX)", "mlx", (-18, 10), (-18, 10)),
+    ("KumoTabular-L (MLX, E=8, float16, bag8)", "Kumo-L (MLX)", "mlx", (-24, 34), (-22, 34)),
+    ("KumoTabular-M (MLX, E=8, float16, bag8)", "Kumo-M (MLX)", "mlx", (-24, 14), (-22, 14)),
+    ("KumoTabular-S (MLX, E=8, float16, bag8)", "Kumo-S (MLX)", "mlx", (-22, 10), (-22, 10)),
+    ("TabICLv2 (MLX, E=8, float16, bag8)", "TabICLv2 (MLX)", "mlx", (-24, -4), (-24, -4)),
     ("TabFM+", "TabFM+", "tfm", (8, 10), (14, 18)),
     ("AutoGluon 1.6 (noncommercial, 4h)", "AutoGluon 1.6 (nc)", "automl", (10, 16), (-6, 30)),
     ("TABFM (default)", "TabFM", "tfm", (8, -12), (10, -2)),
     ("AutoGluon 1.6 (extreme, 4h)", "AutoGluon 1.6 (ext)", "automl", (10, 4), (16, -6)),
-    ("TA-EXAONE-TABULAR (default)", "EXAONE-Tabular", "tfm", (10, -14), (10, -18)),
+    ("TA-EXAONE-TABULAR (default)", "EXAONE-Tabular", "tfm", (10, -14), (24, -14)),
     ("TA-TABPFN-3 (default)", "TabPFN-3", "tfm", (8, -4), (10, -2)),
     ("AutoGluon 1.5 (extreme, 4h)", "AutoGluon 1.5", "automl", (10, 0), (10, 4)),
     ("TABPFN-V2.6 (default)", "TabPFN-2.6", "tfm", (8, -10), (10, -8)),
-    ("TABICLV2 (default)", "TabICLv2", "tfm", (-18, 4), (-16, 4)),
+    ("TABICLV2 (default)", "TabICLv2", "tfm", (-18, 18), (-18, 18)),
     ("REALTABPFN-V2.5 (tuned + ensemble)", "RealTabPFN-2.5", "tfm", (8, 4), (10, 4)),
     ("REALMLP_GPU (tuned + ensemble)", "RealMLP (t+e)", "dl", (8, -6), (10, 8)),
-    ("TABDPT_TURBO (default)", "TabDPT-Turbo", "tfm", (10, 0), (-14, -2)),
+    ("TABDPT_TURBO (default)", "TabDPT-Turbo", "tfm", (10, 0), (12, -10)),
     ("TA-TABM (tuned + ensemble)", "TabM (t+e)", "dl", (10, 8), (10, 4)),
     ("GBM (tuned + ensemble)", "LightGBM (t+e)", "tree", (10, -12), (-10, 16)),
-    ("CAT (tuned)", "CatBoost (tuned)", "tree", (10, 12), (10, -16)),
-    ("CAT (default)", "CatBoost", "tree", (8, -12), (10, -6)),
+    ("CAT (tuned)", "CatBoost (tuned)", "tree", (16, -6), (10, -16)),
+    ("CAT (default)", "CatBoost", "tree", (-2, -16), (10, -6)),
     ("XGB (tuned + ensemble)", "XGBoost (t+e)", "tree", (8, -10), (-10, -16)),
     ("XGB (default)", "XGBoost", "tree", (-16, -6), (10, -2)),
     ("RF (default)", "RF (default)", "tree", (8, 4), (8, 4)),
@@ -188,7 +190,7 @@ def main() -> None:
         ax.tick_params(axis="both", labelsize=8.5, colors="#475569")
 
     axes[0].set_ylabel("TabArena Elo Rating (higher is better  ↑ · RF = 1000)", fontsize=9.8, fontweight="bold", color="#0F172A")
-    axes[0].set_ylim(950, 2180)
+    axes[0].set_ylim(950, 2240)
     axes[0].set_xlim(0.014, 34)
     axes[1].set_xlim(0.18, 22000)
 
@@ -197,7 +199,7 @@ def main() -> None:
         ax.axhline(1000, color="#94A3B8", linestyle=":", linewidth=0.9, zorder=1)
 
     fig.suptitle(
-        "mlx-tabularfm on TabArena (51 Datasets · 86 Methods)",
+        "mlx-tabularfm on TabArena (51 Datasets · 88 Methods)",
         fontsize=13.5,
         fontweight="bold",
         color="#0F172A",
@@ -231,7 +233,7 @@ def main() -> None:
     fig.text(
         0.5,
         0.012,
-        "Y-axis: Official tabarena==0.1.0 Elo (51 datasets × 3-fold CV = 153 splits, 8-fold bagging, average_seeds=True, RF=1000; vertical bars = 95% CI on MLX models).\n"
+        "Y-axis: Official tabarena==0.1.0 Elo (51 datasets × 3-fold CV = 153 splits, 8-fold bagging, average_seeds=True, RF=1000; full 816-split Elo: Kumo-S = 1929.4, TabICLv2 = 1644.9).\n"
         "X-axis caution: MLX stars were timed locally on an Apple M5 Pro laptop (48 GB); reference points come from TabArena cloud runners (not directly comparable to frontier models on frontier hardware).",
         ha="center",
         fontsize=7.5,
@@ -241,11 +243,9 @@ def main() -> None:
 
     plt.tight_layout(rect=[0.0, 0.055, 1.0, 0.818])
     png_path = _OUT_DIR / "tabarena_pareto.png"
-    svg_path = _OUT_DIR / "tabarena_pareto.svg"
     fig.savefig(png_path, dpi=300)
-    fig.savefig(svg_path)
     plt.close(fig)
-    print(f"Saved {png_path} ({png_path.stat().st_size / 1024:.1f} KiB) & {svg_path}")
+    print(f"Saved {png_path} ({png_path.stat().st_size / 1024:.1f} KiB)")
 
 
 if __name__ == "__main__":

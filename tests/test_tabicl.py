@@ -129,6 +129,7 @@ def test_tabiclv2_kv_cache_record_replay_equivalence(task: str, dtype: str) -> N
     x_tr, x_te, y, kw = _kv_cache_inputs(task, mx_dtype)
     full, rep1, rep2 = _full_and_replayed(load_tabicl_model(task=task, dtype=dtype), x_tr, x_te, y, kw)
 
+    assert np.all(np.isfinite(full)) and np.all(np.isfinite(rep1)), f"{task}/{dtype} produced non-finite output"
     assert np.array_equal(rep1, rep2), f"{task}/{dtype} replay is not deterministic"
 
     if dtype == "float32":
@@ -137,11 +138,13 @@ def test_tabiclv2_kv_cache_record_replay_equivalence(task: str, dtype: str) -> N
         return
 
     as_f32 = lambda a: a if a.dtype == mx.int32 else a.astype(mx.float32)  # noqa: E731
-    ref32, _, _ = _full_and_replayed(
-        load_tabicl_model(task=task, dtype="float32"), as_f32(x_tr), as_f32(x_te), as_f32(y), kw
-    )
+    model32 = load_tabicl_model(task=task, dtype="float32")
+    ref32_arr = model32(mx.concatenate([as_f32(x_tr), as_f32(x_te)], axis=1), as_f32(y), **kw)
+    mx.eval(ref32_arr)
+    ref32 = np.asarray(ref32_arr.astype(mx.float32))
     full_err = float(np.max(np.abs(full - ref32)))
     cache_err = float(np.max(np.abs(rep1 - ref32)))
+    assert full_err < 0.5, f"{task}/{dtype} uncached path diverged from float32 reference: full_err={full_err:.4e}"
     # Slack covers seeds where the uncached path happens to land very close to float32.
     slack = {"float16": 1e-2, "bfloat16": 5e-2}[dtype]
     assert cache_err <= 2.5 * full_err + slack, (
